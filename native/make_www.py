@@ -10,5 +10,6 @@ shutil.copytree(src, dst, ignore=shutil.ignore_patterns("sw.js", "config.js", "v
 with open(os.path.join(dst, "config.js"), "w", encoding="utf-8") as f:
     f.write('/* iPhone App 版：行情直接連 MAX（由原生網路層處理）；AI 用自己的金鑰。 */\n'
             'window.MAXT_PROXY = "";\nwindow.MAXT_AI = "";\nwindow.MAXT_TITLE = "短線練習";\n'
+            'window.MAXT_PRIVACY_URL = "https://max-trial-docs.vercel.app/privacy.html";\n'
             + ('window.MAXT_SMOKE = true;\n' if smoke else ''))
 print("www ready", "(smoke)" if smoke else "", sorted(os.listdir(dst)))

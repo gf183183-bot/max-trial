@@ -41,6 +41,7 @@ function until(ts) { const s = Math.max(0, Math.round(ts - now())); return s < 6
 const cfgOf = cv => cv.config.envs.paper;
 const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
 const APP_TITLE = window.MAXT_TITLE || "MAX 自動交易";
+const PRIVACY_URL = window.MAXT_PRIVACY_URL || "privacy.html";
 const standalone = () => NATIVE || (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
 
 // ── 連線（本機引擎）──
@@ -421,7 +422,7 @@ function renderConfig() {
     <div class="row first"><span>版本</span><span>${esc(APP_VERSION)}<span class="small mute">（${esc(APP_BUILD)}）</span></span></div>
     <div class="row"><span>行情</span><span>MAX 交易所即時報價</span></div>
     <div class="row"><span>資料存放</span><span>只在這支手機</span></div>
-    <p class="desc" style="margin-top:8px">試用版只有虛擬環境，不會連你的 MAX 帳戶、不會動到真的錢。App 開著時才會即時盯盤，關掉再打開會補算停損停利與掛單。這不是投資建議。</p>
+    <p class="desc" style="margin-top:8px">試用版只有虛擬環境，不會連你的 MAX 帳戶、不會動到真的錢。App 開著時才會即時盯盤，關掉再打開會補算停損停利與掛單。這不是投資建議。<a href="${esc(PRIVACY_URL)}" target="_blank" rel="noopener">隱私權政策</a></p>
     <div class="btns two"><button class="btn quiet" data-act="choose-env">回到選環境</button><button class="btn quiet" data-act="wipe">清除這支手機的資料</button></div></section>`);
   if (S.dirty) out.push(savebarHtml());
   return out.join("");

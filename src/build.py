@@ -11,6 +11,7 @@ TEXT = {
     "/ui.js": "text/javascript; charset=utf-8",
     "/sw.js": "text/javascript; charset=utf-8",
     "/manifest.webmanifest": "application/manifest+json; charset=utf-8",
+    "/privacy.html": "text/html; charset=utf-8",
 }
 BIN = {"/icon-192.png": "image/png", "/icon-512.png": "image/png", "/apple-touch-icon.png": "image/png"}
 

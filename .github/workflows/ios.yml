@@ -67,6 +67,8 @@ jobs:
           xcrun simctl launch --console-pty "$UDID" "$BUNDLE_ID" > "$RUNNER_TEMP/app.log" 2>&1 &
           sleep 75
           xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/iphone.png"
+          sips -Z 900 "$RUNNER_TEMP/iphone.png" --out "$RUNNER_TEMP/iphone-small.png" >/dev/null
+          echo "SHOT_BEGIN"; base64 -i "$RUNNER_TEMP/iphone-small.png" | fold -w 2000; echo "SHOT_END"
           { echo '### 模擬器紀錄'; echo '```'; grep -a "\[maxt\]" "$RUNNER_TEMP/app.log" | head -20; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
           grep -a "\[maxt\]" "$RUNNER_TEMP/app.log" | head -20 || true
           tail -30 "$RUNNER_TEMP/app.log" || true

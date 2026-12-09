@@ -1,5 +1,5 @@
 /* 離線時也能打開 App 畫面（行情與 AI 一律走網路，不快取）。 */
-const CACHE = "maxt-trial-1.0.202612091106";
+const CACHE = "maxt-trial-1.0.202612091111";
 const SHELL = ["./", "index.html", "config.js", "engine.js", "app.js", "ui.js", "manifest.webmanifest", "icon-192.png", "icon-512.png", "apple-touch-icon.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
