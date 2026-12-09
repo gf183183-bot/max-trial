@@ -1,7 +1,7 @@
 /* MAX 自動交易・試用版：手機畫面。資料都來自 app.js 的本機 api()。 */
 "use strict";
 const APP_VERSION = "試用版 1.0";
-const APP_BUILD = "1.0.202612090040";
+const APP_BUILD = "1.0.202612091045";
 const APP = window.MAXT_APP;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));

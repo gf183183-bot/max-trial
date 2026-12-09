@@ -50,6 +50,24 @@ def main():
         else:
             with open(dst, "w", encoding="utf-8") as f:
                 f.write(text_of(p) if p in TEXT else read(p))
+    # Vercel 版：靜態檔＋行情轉接（MAX 擋 Cloudflare Worker 的連線，所以行情改由 Vercel 轉接）
+    vdir = os.path.join(DIST, "vercel")
+    shutil.copytree(os.path.join(DIST, "static"), vdir)
+    with open(os.path.join(vdir, "config.js"), "w", encoding="utf-8") as f:
+        f.write('/* Vercel 版：MAX 行情經由同網域的 /max 轉接（設定在 vercel.json）；AI 用自己的金鑰。 */\n'
+                'window.MAXT_PROXY = "/max";\nwindow.MAXT_AI = "";\n')
+    csp = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+           "connect-src 'self' https://max-api.maicoin.com https://generativelanguage.googleapis.com https://api.anthropic.com; "
+           "manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+    vercel = {
+        "rewrites": [{"source": f"/max/api/v3/{p}", "destination": f"https://max-api.maicoin.com/api/v3/{p}"} for p in ("ticker", "k", "markets")],
+        "headers": [{"source": "/(.*)", "headers": [
+            {"key": "X-Content-Type-Options", "value": "nosniff"},
+            {"key": "Referrer-Policy", "value": "no-referrer"},
+            {"key": "Content-Security-Policy", "value": csp}]}],
+    }
+    with open(os.path.join(vdir, "vercel.json"), "w", encoding="utf-8") as f:
+        json.dump(vercel, f, ensure_ascii=False, indent=2)
     shutil.copy(os.path.join(DIST, "worker.js"), os.path.join(DIST, "worker_check.mjs"))
     subprocess.run(["node", "--check", os.path.join(DIST, "worker_check.mjs")], check=True)
     os.remove(os.path.join(DIST, "worker_check.mjs"))

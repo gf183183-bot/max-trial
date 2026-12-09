@@ -11,6 +11,6 @@
 
 ## 檔案
 
-- `docs/`：App 本體（GitHub Pages 的網址就是這個資料夾）
-- `worker.js`、`wrangler.jsonc`：Cloudflare 版本（選用：行情轉接，還有用主人的 Gemini 金鑰提供 AI 給試用的人）
-- `src/`：原始碼。`python3 src/build.py`（需要 Node.js）會重新產生 `src/dist/`
+- `docs/`：App 本體，部署在 Vercel（Root Directory 設成 `docs`）。`vercel.json` 把 `/max/api/v3/ticker|k|markets` 轉接到 MAX 公開 API（MAX 不允許網頁直接跨網域讀取）。
+- `worker.js`、`wrangler.jsonc`：Cloudflare Worker 版本。MAX 的防火牆會擋 Cloudflare Worker 發出的連線，所以行情目前不走這個版本。
+- `src/`：原始碼。`python3 src/build.py`（需要 Node.js）會產生 `src/dist/`：`vercel/`（= docs）、`static/`、`worker.js`。

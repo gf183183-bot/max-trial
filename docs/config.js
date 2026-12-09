@@ -1,4 +1,3 @@
-/* 放在一般網站空間（沒有 Cloudflare 主機轉接）時用這份：直連 MAX、AI 用自己的金鑰。
- * 用 Cloudflare Worker 部署時，這個檔案由 worker.js 自動產生，不用改。 */
-window.MAXT_PROXY = "";
+/* Vercel 版：MAX 行情經由同網域的 /max 轉接（設定在 vercel.json）；AI 用自己的金鑰。 */
+window.MAXT_PROXY = "/max";
 window.MAXT_AI = "";

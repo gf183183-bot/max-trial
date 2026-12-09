@@ -1,0 +1,35 @@
+{
+  "rewrites": [
+    {
+      "source": "/max/api/v3/ticker",
+      "destination": "https://max-api.maicoin.com/api/v3/ticker"
+    },
+    {
+      "source": "/max/api/v3/k",
+      "destination": "https://max-api.maicoin.com/api/v3/k"
+    },
+    {
+      "source": "/max/api/v3/markets",
+      "destination": "https://max-api.maicoin.com/api/v3/markets"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://max-api.maicoin.com https://generativelanguage.googleapis.com https://api.anthropic.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        }
+      ]
+    }
+  ]
+}
