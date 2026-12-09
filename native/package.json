@@ -1,0 +1,13 @@
+{
+  "name": "max-trial-ios",
+  "private": true,
+  "version": "1.0.0",
+  "description": "短線練習（MAX 自動交易試用版）的 iPhone App 外殼",
+  "dependencies": {
+    "@capacitor/core": "9.1.1",
+    "@capacitor/ios": "9.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.1.1"
+  }
+}

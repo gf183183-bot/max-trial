@@ -1,0 +1,109 @@
+name: iPhone App
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "native/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      BUNDLE_ID: com.gf183183.maxtrial
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 選最新的 Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version; sw_vers -productVersion
+      - name: 產生 App 網頁檔（雲端測試版）
+        run: |
+          python3 src/build.py
+          python3 native/make_www.py src/dist/static native/www --smoke
+      - name: 建立 iOS 專案
+        working-directory: native
+        run: |
+          npm ci --no-audit --no-fund
+          npx cap add ios
+          bash prepare-ios.sh
+          npx cap sync ios
+          ls ios/App
+      - name: 模擬器編譯
+        working-directory: native/ios/App
+        run: |
+          if [ -d App.xcworkspace ]; then P="-workspace App.xcworkspace"; else P="-project App.xcodeproj"; fi
+          set -o pipefail
+          xcodebuild $P -scheme App -configuration Debug -sdk iphonesimulator -derivedDataPath "$RUNNER_TEMP/dd" \
+            TARGETED_DEVICE_FAMILY=1 CODE_SIGNING_ALLOWED=NO build | tail -40
+      - name: 模擬器實測（啟動、抓 MAX 行情、截圖）
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          for k in sorted(d, reverse=True):
+              if 'iOS' in k:
+                  for x in d[k]:
+                      if x['name'].startswith('iPhone'):
+                          print(x['udid']); sys.exit()
+          ")
+          echo "simulator $UDID"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name "*.app" | head -1)
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl launch --console-pty "$UDID" "$BUNDLE_ID" > "$RUNNER_TEMP/app.log" 2>&1 &
+          sleep 75
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/iphone.png"
+          { echo '### 模擬器紀錄'; echo '```'; grep -a "\[maxt\]" "$RUNNER_TEMP/app.log" | head -20; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
+          grep -a "\[maxt\]" "$RUNNER_TEMP/app.log" | head -20 || true
+          tail -30 "$RUNNER_TEMP/app.log" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-smoke
+          path: |
+            ${{ runner.temp }}/iphone.png
+            ${{ runner.temp }}/app.log
+          if-no-files-found: ignore
+      - name: 正式版：簽章並上傳 TestFlight
+        if: env.ASC_KEY_ID != '' && env.ASC_ISSUER_ID != '' && env.ASC_KEY_P8 != '' && env.APPLE_TEAM_ID != ''
+        run: |
+          set -euo pipefail
+          python3 native/make_www.py src/dist/static native/www
+          (cd native && npx cap copy ios)
+          cd native/ios/App
+          if [ -d App.xcworkspace ]; then P="-workspace App.xcworkspace"; else P="-project App.xcodeproj"; fi
+          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $KEY -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          xcodebuild $P -scheme App -configuration Release -destination "generic/platform=iOS" -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic TARGETED_DEVICE_FAMILY=1 \
+            MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=${{ github.run_number }} $AUTH archive | tail -40
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" $AUTH | tail -40
+          rm -f "$KEY"
+          echo "已上傳 TestFlight：版本 1.0（${{ github.run_number }}）" >> "$GITHUB_STEP_SUMMARY"

@@ -161,17 +161,22 @@
     return [true, ""];
   }
   async function postJSON(url, body, headers, timeoutSec) {
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeoutSec * 1000);
-    try {
-      const r = await fetch(url, {method: "POST", headers: {"content-type": "application/json", ...headers}, body: JSON.stringify(body), signal: ctl.signal});
+    // 逾時用計時器判斷，不只靠 AbortController（原生 App 的網路層不一定支援中止）
+    const ctl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    let t;
+    const timeout = new Promise((_, rej) => { t = setTimeout(() => { if (ctl) ctl.abort(); rej(new Error(`超過 ${timeoutSec} 秒沒有回應`)); }, timeoutSec * 1000); });
+    const run = (async () => {
+      const r = await fetch(url, {method: "POST", headers: {"content-type": "application/json", ...headers}, body: JSON.stringify(body), ...(ctl ? {signal: ctl.signal} : {})});
       let data = {}; try { data = await r.json(); } catch (e) {}
       if (!r.ok) { const err = data.error; throw new Error(`HTTP ${r.status}：${(err && (err.message || err)) || "AI 服務錯誤"}`); }
       return data;
-    } catch (e) {
+    })();
+    try { return await Promise.race([run, timeout]); }
+    catch (e) {
       if (e.name === "AbortError") throw new Error(`超過 ${timeoutSec} 秒沒有回應`);
       if (e instanceof TypeError) throw new Error("連不上 AI 服務");
       throw e;
-    } finally { clearTimeout(t); }
+    } finally { clearTimeout(t); run.catch(() => {}); }
   }
   async function callAI(ai, prompt) {
     const model = ai.model || C.AI_DEFAULT_MODELS[ai.provider];
@@ -326,11 +331,16 @@
   }
 
   // ── 主迴圈 ──
+  let loggedOk = false;
   async function loop() {
     clearTimeout(timer);
-    try { await tick(); }
+    try {
+      await tick();
+      if (!loggedOk && st.price) { loggedOk = true; try { console.info(`[maxt] 行情正常 ${S.cfg.market} ${st.price}`); } catch (e) {} }
+    }
     catch (e) {
       st.err_count++; st.error = String(e.message || e).slice(0, 300);
+      if (st.err_count <= 3) try { console.warn(`[maxt] 更新失敗：${st.error}`); } catch (e2) {}
       if (st.err_count === 3) event("error", `連續 3 次更新失敗，這段期間不會自動交易：${st.error}`);
     }
     timer = setTimeout(loop, S.glob.poll_seconds * 1000);

@@ -39,7 +39,9 @@ const dateOnly = ts => { const d = new Date(ts * 1000); return `${d.getFullYear(
 const now = () => Date.now() / 1000;
 function until(ts) { const s = Math.max(0, Math.round(ts - now())); return s < 60 ? `${s} 秒` : `${Math.floor(s / 60)} 分 ${s % 60} 秒`; }
 const cfgOf = cv => cv.config.envs.paper;
-const standalone = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+const NATIVE = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+const APP_TITLE = window.MAXT_TITLE || "MAX 自動交易";
+const standalone = () => NATIVE || (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
 
 // ── 連線（本機引擎）──
 class ApiErr extends Error { constructor(msg, status) { super(msg); this.status = status; } }
@@ -663,8 +665,14 @@ function ensureSavebar() {
 // ── 啟動：引擎先跑，畫面每次打開都先選環境 ──
 function boot() {
   if (!APP || !window.MAXT_CORE) { document.body.innerHTML = "<p style='padding:24px'>App 載入失敗，請重新整理。</p>"; return; }
+  if (APP_TITLE !== "MAX 自動交易") { document.title = APP_TITLE; const h = $("#top h1"); if (h && h.firstChild) h.firstChild.nodeValue = APP_TITLE; }
   APP.start();
-  if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (!NATIVE && "serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (window.MAXT_SMOKE && !APP.onboarded()) {
+    // 只在雲端自動測試的版本：自動用規則策略開始，方便截圖檢查
+    api("/api/onboard", {brain: "rules", strategy: "ema_cross", bot_on: true}).then(startMain).catch(e => toast(e.message, true));
+    return;
+  }
   showChooser();
 }
 boot();

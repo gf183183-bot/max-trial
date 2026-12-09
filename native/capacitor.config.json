@@ -1,0 +1,12 @@
+{
+  "appId": "com.gf183183.maxtrial",
+  "appName": "短線練習",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  },
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#eef2f0"
+  }
+}
