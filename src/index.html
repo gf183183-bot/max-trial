@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MAX 自動交易・試用版</title>
+<meta name="claude:search" content="用 MAX 交易所真實行情練習加密貨幣短線交易的試用 App。虛擬資金，手動下市價、限價單，或讓 AI 主導 15 分 K 短線自動交易；8 種策略可回測比較。資料只存在手機。">
+<meta name="theme-color" content="#0f6b58">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="MAX 試用">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* 設計：手機優先的交易遙控器。深青綠＝虛擬環境與主要動作，紅色＝實體環境與真錢操作；漲紅跌綠（台灣慣例）；數字等寬對齊 */
+:root{--bg:#eef2f0;--card:#fff;--field:#f6f8f7;--ink:#14201b;--mute:#66746e;--line:#dbe3df;--accent:#0f6b58;--accent-soft:#e1efea;--up:#c8372d;--up-soft:#fbe9e7;--down:#1d8a4e;--down-soft:#e4f3ea;--warn:#a86a12;--warn-soft:#fbf1df;--shadow:0 1px 2px rgba(20,32,27,.05);--font:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1210;--card:#141c19;--field:#1a2420;--ink:#e5ede9;--mute:#8d9b95;--line:#25312c;--accent:#3bb394;--accent-soft:#163029;--up:#ff6b5d;--up-soft:#3a1a17;--down:#48c27e;--down-soft:#12301f;--warn:#e3a94c;--warn-soft:#33270f;--shadow:none;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1210;--card:#141c19;--field:#1a2420;--ink:#e5ede9;--mute:#8d9b95;--line:#25312c;--accent:#3bb394;--accent-soft:#163029;--up:#ff6b5d;--up-soft:#3a1a17;--down:#48c27e;--down-soft:#12301f;--warn:#e3a94c;--warn-soft:#33270f;--shadow:none;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+.num{font-variant-numeric:tabular-nums}.up{color:var(--up)}.down{color:var(--down)}.mute{color:var(--mute)}.small{font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));border-bottom:1px solid var(--line)}
+.top-row{display:flex;align-items:center;justify-content:space-between;gap:10px;max-width:560px;margin:0 auto}
+.top h1{font-size:17px;margin:0;line-height:1.2}.top .sub{font-size:12px;color:var(--mute)}
+.badges{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;color:var(--mute)}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.run{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
+.pill.stop{color:var(--warn);border-color:var(--warn);background:var(--warn-soft)}
+.pill.err{color:var(--up);border-color:var(--up);background:var(--up-soft)}
+.envbtn{font:700 12px var(--font);padding:4px 10px;border-radius:7px;border:1px solid var(--accent);color:var(--accent);background:var(--accent-soft);cursor:pointer}
+.envbtn.live{background:var(--up);border-color:var(--up);color:#fff}
+</style>
+<style>
+main{max-width:560px;margin:0 auto;padding:12px max(16px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:var(--shadow);min-width:0}
+.card h2{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h2 .act{font-weight:500;color:var(--accent);font-size:13px;background:none;border:0;padding:0;font-family:inherit;cursor:pointer}
+.big{font-size:32px;font-weight:700;line-height:1.15;letter-spacing:-.01em}
+.mid{font-size:20px;font-weight:650}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.row.first{border-top:0;padding-top:0}.row>span:first-child{color:var(--mute);font-size:14px;flex-shrink:0}.row>span:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--field);border-radius:12px;padding:10px 12px;min-width:0}.tile .l{font-size:12px;color:var(--mute)}.tile .v{font-size:18px;font-weight:650}
+.msg{font-size:14px;color:var(--mute);margin-top:6px;overflow-wrap:anywhere}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;padding:10px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 16px var(--font);cursor:pointer}
+.btn:focus-visible,.tabs a:focus-visible,input:focus-visible,select:focus-visible,.seg button:focus-visible,.chip:focus-visible,.envcard:focus-visible,.envbtn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{background:var(--up);border-color:var(--up);color:#fff}
+.btn.quiet{min-height:40px;font-size:14px;font-weight:600}
+.btn[disabled]{opacity:.5;cursor:default}
+.btns{display:grid;gap:8px;margin-top:12px}.btns.two{grid-template-columns:1fr 1fr}
+.bar{height:6px;border-radius:99px;background:var(--field);overflow:hidden;margin-top:6px}.bar>i{display:block;height:100%;background:var(--up);border-radius:99px}
+.banner{border-radius:12px;padding:10px 12px;font-size:14px;border:1px solid}
+.banner.warn{background:var(--warn-soft);border-color:var(--warn);color:var(--ink)}
+.banner.err{background:var(--up-soft);border-color:var(--up);color:var(--ink)}
+.banner a,.banner button.link{color:inherit;font-weight:700;background:none;border:0;padding:0;font:inherit;text-decoration:underline;cursor:pointer}
+.sig{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--field);color:var(--mute);margin-right:6px}
+.sig.buy{background:var(--up-soft);color:var(--up)}.sig.sell{background:var(--down-soft);color:var(--down)}
+.spark{width:100%;height:64px;display:block;margin-top:8px}
+.ev{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.ev:first-child{border-top:0;padding-top:0}
+.ev i{flex:0 0 8px;height:8px;border-radius:50%;margin-top:7px;background:var(--mute)}
+.ev.trade i{background:var(--accent)}.ev.warn i{background:var(--warn)}.ev.error i{background:var(--up)}
+.ev div{min-width:0;overflow-wrap:anywhere}.ev small{display:block;color:var(--mute);font-size:12px}
+.empty{color:var(--mute);font-size:14px;padding:6px 0}
+.skel{height:120px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
+.botcard{display:flex;align-items:center;gap:12px}.botcard .txt{flex:1;min-width:0}
+.switch{flex-shrink:0;min-height:44px;padding:8px 16px;border-radius:99px;border:0;font:700 15px var(--font);cursor:pointer;background:var(--field);color:var(--ink)}
+.switch.on{background:var(--accent);color:#fff}.switch.on.live{background:var(--up)}.switch[disabled]{opacity:.45;cursor:default}
+.plan{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.plan span{font-size:12px;background:var(--field);border-radius:6px;padding:3px 8px}
+</style>
+<style>
+.seg{display:flex;background:var(--field);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;min-height:40px;border:0;border-radius:9px;background:none;color:var(--mute);font:600 15px var(--font);cursor:pointer;padding:6px 4px}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg button.on.buy{background:var(--up);color:#fff}.seg button.on.sell{background:var(--down);color:#fff}
+.seg button[disabled]{opacity:.4}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:36px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px var(--font);cursor:pointer}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}.chip[disabled]{opacity:.4}
+.field{display:grid;gap:4px;min-width:0}.field>span{font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:8px}
+.field input,.field select{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:16px var(--font)}
+.field input.bigin{min-height:52px;font-size:22px;font-weight:650}
+.field small{font-size:12px;color:var(--mute)}
+.form{display:grid;gap:12px}
+.desc{font-size:13px;color:var(--mute);margin:0}
+.chart{width:100%;height:190px;display:block}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mute);margin-top:4px;flex-wrap:wrap}.legend b{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.vs{display:flex;gap:10px;align-items:stretch}.vs>div{flex:1;background:var(--field);border-radius:12px;padding:10px 12px}
+.tbl{width:100%;border-collapse:collapse;font-size:14px}.tbl th{font-size:12px;color:var(--mute);font-weight:600;text-align:right;padding:6px 4px}.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl td{padding:9px 4px;border-top:1px solid var(--line);text-align:right}.tbl tr[data-act]{cursor:pointer}
+.tr{padding:10px 0;border-top:1px solid var(--line);font-size:14px}.tr.first{border-top:0;padding-top:0}
+.tr .h{display:flex;justify-content:space-between;gap:8px;align-items:center}.tr small{color:var(--mute);font-size:12px;display:block;overflow-wrap:anywhere}
+.quote{display:flex;justify-content:space-between;gap:10px;align-items:flex-end}
+.quote .ba{text-align:right;font-size:13px;color:var(--mute)}
+.preview{background:var(--field);border-radius:12px;padding:10px 12px;font-size:14px}
+.preview .row{padding:4px 0;border:0}
+.savebar{position:fixed;left:0;right:0;bottom:calc(58px + env(safe-area-inset-bottom));z-index:4;padding:10px 16px;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center}
+.savebar-inner{display:flex;gap:8px;align-items:center;width:100%;max-width:528px}
+.savebar span{font-size:14px;color:var(--mute);margin-right:auto}.savebar .btn{width:auto;min-height:40px;padding:6px 16px}
+</style>
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs[hidden]{display:none}
+.tabs-inner{display:flex;width:100%;max-width:560px}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 7px;color:var(--mute);text-decoration:none;font-size:11px;font-weight:600;min-height:58px}
+.tabs a svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs a.on{color:var(--accent)}
+.overlay{position:fixed;inset:0;z-index:20;background:rgba(8,14,12,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.overlay[hidden]{display:none}
+.sheet{background:var(--card);border-radius:20px;padding:20px;width:100%;max-width:420px;margin-bottom:env(safe-area-inset-bottom);display:grid;gap:12px}
+.sheet h3{margin:0;font-size:18px}.sheet p{margin:0;font-size:14px;color:var(--mute);white-space:pre-line}
+.sheet input{width:100%;min-height:52px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:600 24px var(--font);letter-spacing:.3em;text-align:center}
+.sheet .err{color:var(--up);font-size:14px;min-height:20px}
+.full{background:var(--bg);align-items:center;overflow-y:auto}
+.logo{width:56px;height:56px;border-radius:14px;background:var(--accent);display:grid;place-items:center;margin:0 auto}
+.chooser{width:100%;max-width:440px;display:grid;gap:12px;padding:calc(16px + env(safe-area-inset-top)) 0 calc(16px + env(safe-area-inset-bottom))}
+.chooser h3{text-align:center;margin:6px 0 0;font-size:20px}.chooser>p{text-align:center;margin:0;color:var(--mute);font-size:14px}
+.envcard{display:grid;gap:6px;text-align:left;width:100%;padding:18px;border-radius:18px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.envcard .t{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:19px;font-weight:700}
+.envcard .d{font-size:14px;color:var(--mute)}
+.envcard .s{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;margin-top:4px}
+.envcard.paper{border-color:var(--accent)}.envcard.paper .t{color:var(--accent)}
+.envcard.live{border-color:var(--up)}.envcard.live .t{color:var(--up)}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--field);color:var(--mute)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:30;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;max-width:calc(100% - 32px);box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.toast[hidden]{display:none}.toast.err{background:var(--up);color:#fff}
+</style>
+<style>
+.banner.tip{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}.banner.tip .btns{margin-top:10px}
+.envcard.off{opacity:.62;border-style:dashed}.envcard.off .t{color:var(--mute)}
+.foot{text-align:center;margin:0;color:var(--mute);font-size:12px;padding:0 8px}
+.opts{display:grid;gap:8px}
+.opt{display:grid;gap:2px;text-align:left;width:100%;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer}
+.opt b{font-size:15px}.opt span{font-size:13px;color:var(--mute)}.opt.on{border-color:var(--accent);background:var(--accent-soft)}
+.opt:focus-visible,.check input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.check{display:flex;gap:10px;align-items:center;font-size:15px;padding:4px 4px;cursor:pointer}.check input{width:22px;height:22px;accent-color:var(--accent);flex-shrink:0}
+.field small a,.desc a{color:var(--accent)}
+.top h1 .tag{vertical-align:middle;margin-left:6px;font-size:11px}
+.chooser .card{text-align:left}
+</style>
+<header class="top" id="top" hidden>
+  <div class="top-row">
+    <div style="min-width:0"><h1>MAX 自動交易<span class="tag">試用</span></h1><div class="sub" id="sub">載入中…</div></div>
+    <div class="badges"><button class="envbtn" id="envBtn" data-act="choose-env" aria-label="回到選環境">虛擬</button><span class="pill" id="statePill">載入中</span></div>
+  </div>
+</header>
+<main id="view"><div class="skel"></div><div class="skel"></div></main>
+<nav class="tabs" id="tabs" aria-label="分頁" hidden><div class="tabs-inner">
+  <a href="#overview" data-tab="overview"><svg viewBox="0 0 24 24"><path d="M4 13h4v7H4zM10 4h4v16h-4zM16 9h4v11h-4z"/></svg><span>總覽</span></a>
+  <a href="#trade" data-tab="trade"><svg viewBox="0 0 24 24"><path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/></svg><span>下單</span></a>
+  <a href="#backtest" data-tab="backtest"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg><span>回測</span></a>
+  <a href="#records" data-tab="records"><svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>紀錄</span></a>
+  <a href="#config" data-tab="config"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>設定</span></a>
+</div></nav>
+
+<div id="chooser" class="overlay full" hidden><div class="chooser" id="chooserBody"></div></div>
+<div id="onboard" class="overlay full" hidden><div class="chooser" id="onboardBody"></div></div>
+
+<div id="modal" class="overlay" hidden>
+  <form class="sheet" id="modalForm">
+    <h3 id="modalTitle"></h3>
+    <p id="modalBody"></p>
+    <div class="btns two" id="modalBtns"><button class="btn" type="button" id="modalCancel">取消</button><button class="btn primary" type="submit" id="modalOk">確定</button></div>
+  </form>
+</div>
+<div id="toast" class="toast" hidden role="status"></div>
+<noscript><p style="padding:24px">這個 App 需要開啟 JavaScript。</p></noscript>
+
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<script src="app.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>

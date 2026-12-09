@@ -1,0 +1,6 @@
+{
+  // Cloudflare 版本（選用）：行情轉接＋主機提供的 AI。Cloudflare「Import a repository」會用這個檔案部署。
+  "name": "max-trial",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01"
+}
