@@ -1,0 +1,20 @@
+name: 檢查幣安公開行情能不能從網頁直接連
+on:
+  push:
+    paths: [".github/workflows/check-binance.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cors:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 查回應標頭
+        run: |
+          set +e
+          for url in "https://data-api.binance.vision/api/v3/ticker/bookTicker?symbol=BTCUSDT" "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=15m&limit=2" "https://api.binance.com/api/v3/ticker/bookTicker?symbol=BTCUSDT" "https://open.er-api.com/v6/latest/USD"; do
+            echo "== GET $url"
+            curl -sS --max-time 20 -D /tmp/h -o /tmp/b -H "Origin: https://gf183183-bot.github.io" "$url"
+            tr -d '\r' < /tmp/h | grep -i -E "^(HTTP/|access-control-allow-origin|server)"
+            head -c 160 /tmp/b; echo; echo
+          done | tee -a "$GITHUB_STEP_SUMMARY"
