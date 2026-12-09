@@ -1,0 +1,36 @@
+name: 電腦主機檢查（真的 MAX）
+on:
+  push:
+    branches: [main]
+    paths: ["relay/**", "docs/**", ".github/workflows/relay-check.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  relay:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 啟動主機並經過它抓 MAX 行情
+        run: |
+          python relay/trial_server.py > relay.log 2>&1 &
+          sleep 4
+          set +e
+          ok=0
+          for path in "/" "/config.js" "/max/api/v3/markets" "/max/api/v3/ticker?market=btctwd" "/max/api/v3/k?market=btctwd&period=15&limit=3" "/healthz"; do
+            code=$(curl -s -o out.txt -w "%{http_code}" "http://127.0.0.1:8790$path")
+            echo "== $path → $code"; head -c 160 out.txt; echo
+            [ "$code" = "200" ] && ok=$((ok+1))
+          done | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "--- relay.log"; cat relay.log
+          curl -sf "http://127.0.0.1:8790/max/api/v3/ticker?market=btctwd" | python -c "import json,sys; t=json.load(sys.stdin); assert float(t['last'])>0; print('MAX 行情 OK', t['last'])"

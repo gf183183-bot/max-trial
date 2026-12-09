@@ -9,10 +9,15 @@
 用 Safari 打開 App 網址 → 點下方「分享」→「加入主畫面」。之後從主畫面的「MAX 試用」圖示打開。
 從 LINE 打開的話，先選「用預設瀏覽器開啟」。
 
+## 用你的電腦當主機（目前的作法）
+
+MAX 只讓一般電腦、手機直接連，網頁跨網域和雲端中繼都會被擋，所以 App 由你的電腦提供，行情也由這台電腦抓：步驟見 [`relay/README.md`](relay/README.md)。
+
 ## 檔案
 
 - `docs/`：App 本體，部署在 Vercel（專案 Root Directory 設成 `docs`，推上 main 就會自動更新）。`vercel.json` 把 `/max/api/v3/ticker|k|markets` 轉接到 MAX 公開 API（MAX 不允許網頁直接跨網域讀取）。
 - `worker.js`、`wrangler.jsonc`：Cloudflare Worker 版本。MAX 的防火牆會擋 Cloudflare Worker 發出的連線，所以行情目前不走這個版本。
+- `relay/`：在你的電腦上當主機（App 畫面＋MAX 行情轉接＋選用的 AI）。
 - `src/`：原始碼。`python3 src/build.py`（需要 Node.js）會產生 `src/dist/`：`vercel/`（= docs）、`static/`、`worker.js`。
 
 ## iPhone App（TestFlight）
