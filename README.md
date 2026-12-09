@@ -11,6 +11,6 @@
 
 ## 檔案
 
-- `docs/`：App 本體，部署在 Vercel（Root Directory 設成 `docs`）。`vercel.json` 把 `/max/api/v3/ticker|k|markets` 轉接到 MAX 公開 API（MAX 不允許網頁直接跨網域讀取）。
+- `docs/`：App 本體，部署在 Vercel（專案 Root Directory 設成 `docs`，推上 main 就會自動更新）。`vercel.json` 把 `/max/api/v3/ticker|k|markets` 轉接到 MAX 公開 API（MAX 不允許網頁直接跨網域讀取）。
 - `worker.js`、`wrangler.jsonc`：Cloudflare Worker 版本。MAX 的防火牆會擋 Cloudflare Worker 發出的連線，所以行情目前不走這個版本。
 - `src/`：原始碼。`python3 src/build.py`（需要 Node.js）會產生 `src/dist/`：`vercel/`（= docs）、`static/`、`worker.js`。
