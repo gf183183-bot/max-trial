@@ -26,7 +26,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "1.0"
+VERSION = "1.1"
 
 
 def read_env(path):
@@ -197,6 +197,11 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # 每次行情查詢都記會太吵，只記錯誤
         pass
 
+    def direct_local(self):
+        """這台電腦自己直接連進來（不是經過 Tailscale 等轉接）"""
+        return self.client_address[0] in ("127.0.0.1", "::1") and not any(
+            self.headers.get(h) for h in ("X-Forwarded-For", "X-Forwarded-Host", "Forwarded", "Tailscale-Funnel-Request"))
+
     def client_ip(self):
         ip = self.client_address[0]
         if ip in ("127.0.0.1", "::1"):
@@ -253,7 +258,10 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/ai/status":
                 return self.send(200, {"enabled": bool(GEMINI_KEY)})
             if u.path == "/healthz":
-                return self.send(200, {"ok": True, "version": VERSION, **stats})
+                info = {"ok": True, "version": VERSION, **stats}
+                if self.direct_local():          # 給 setup.ps1 重新啟動用；經過公開網址的不給
+                    info["pid"] = os.getpid()
+                return self.send(200, info)
             return self.serve_static(u.path)
         except Exception as e:
             sys.stderr.write(f"錯誤：{e}\n")
@@ -292,7 +300,7 @@ def main():
     srv.daemon_threads = True
     print(f"短線練習 主機 v{VERSION} 已啟動：http://{'127.0.0.1' if HOST in ('0.0.0.0', '') else HOST}:{PORT}")
     print(f"AI：{'用 env.txt 裡的 GEMINI_API_KEY 提供給試用的人' if GEMINI_KEY else '沒有設定（試用的人用自己的金鑰或規則策略）'}")
-    print("要給手機用：雙擊 setup_funnel.bat 開出 https 網址（只要做一次，詳見 README）。")
+    print("要給手機用：雙擊同資料夾的 setup.bat，它會開出 https 網址（詳見 README）。")
     print("這個視窗不要關。按 Ctrl+C 停止。")
     try:
         srv.serve_forever()

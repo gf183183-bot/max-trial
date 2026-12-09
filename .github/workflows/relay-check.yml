@@ -36,3 +36,90 @@ jobs:
           done | tee -a "$GITHUB_STEP_SUMMARY"
           echo "--- relay.log"; cat relay.log
           curl -sf "http://127.0.0.1:8790/max/api/v3/ticker?market=btctwd" | python -c "import json,sys; t=json.load(sys.stdin); assert float(t['last'])>0; print('MAX 行情 OK', t['last'])"
+
+  setup-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 語法檢查（Windows PowerShell 5.1）
+        shell: powershell
+        run: |
+          $errs = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD\relay\setup.ps1", [ref]$null, [ref]$errs)
+          if ($errs) { $errs | Format-List; exit 1 }
+          "setup.ps1 syntax OK ($($PSVersionTable.PSVersion))"
+      - name: 一鍵設定（測試模式，沒有 Tailscale）
+        shell: cmd
+        run: call relay\setup.bat -CI
+      - name: start_trial.bat 啟動的主機經過它抓 MAX；開機捷徑；env.txt
+        shell: powershell
+        run: |
+          $t = Invoke-RestMethod -UseBasicParsing "http://127.0.0.1:8790/max/api/v3/ticker?market=btctwd"
+          if ([double]$t.last -le 0) { throw "no price" }
+          "MAX OK $($t.last)"
+          $h = Invoke-RestMethod -UseBasicParsing "http://127.0.0.1:8790/healthz"
+          "healthz: $($h | ConvertTo-Json -Compress)"
+          if (-not $h.pid) { throw "no pid" }
+          $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'MAX-trial-host.lnk'
+          if (-not (Test-Path $lnk)) { throw "no shortcut" }
+          $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+          "shortcut: $($s.TargetPath) $($s.Arguments)"
+          if (-not (Test-Path relay\env.txt)) { throw "no env.txt" }
+          Set-Content -Path "$env:RUNNER_TEMP\old_pid.txt" -Value $h.pid
+      - name: 假的 Tailscale（登入、Funnel 都會印出網址）
+        shell: powershell
+        run: |
+          $d = Join-Path $env:RUNNER_TEMP 'fakets'
+          New-Item -ItemType Directory -Force -Path $d | Out-Null
+          $lines = @(
+            '@echo off',
+            'set "STATE=%RUNNER_TEMP%\fakets\state.txt"',
+            'if /i "%~1"=="status" goto status',
+            'if /i "%~1"=="up" goto up',
+            'if /i "%~1"=="funnel" goto funnel',
+            'exit /b 1',
+            ':status',
+            'set "S=NeedsLogin"',
+            'if exist "%STATE%" set /p S=<"%STATE%"',
+            'echo {"BackendState":"%S%","Self":{"DNSName":"fake-host.tail0000.ts.net."}}',
+            'exit /b 0',
+            ':up',
+            'echo To authenticate, visit:',
+            'echo.',
+            'echo         https://login.tailscale.com/a/fake123',
+            '>"%STATE%" echo Running',
+            'echo Success.',
+            'exit /b 0',
+            ':funnel',
+            'echo Funnel is not enabled on your tailnet.',
+            'echo To enable, visit:',
+            'echo.',
+            'echo         https://login.tailscale.com/f/funnel?node=nFAKE',
+            'echo Success.',
+            'echo Available on the internet:',
+            'echo https://fake-host.tail0000.ts.net/',
+            'exit /b 0'
+          )
+          Set-Content -Path (Join-Path $d 'tailscale.cmd') -Value $lines -Encoding ASCII
+          & (Join-Path $d 'tailscale.cmd') status
+      - name: 一鍵設定（測試模式，假的 Tailscale；主機會換新的重開）
+        shell: cmd
+        run: |
+          set "PATH=%RUNNER_TEMP%\fakets;%PATH%"
+          call relay\setup.bat -CI
+      - name: 檢查網址檔、主機確實重開過
+        shell: powershell
+        run: |
+          $u = (Get-Content relay\app_url.txt -Raw).Trim()
+          "app_url.txt: $u"
+          if ($u -ne 'https://fake-host.tail0000.ts.net/') { throw "bad url" }
+          $h = Invoke-RestMethod -UseBasicParsing "http://127.0.0.1:8790/healthz"
+          $old = (Get-Content "$env:RUNNER_TEMP\old_pid.txt" -Raw).Trim()
+          "pid old=$old new=$($h.pid)"
+          if ("$($h.pid)" -eq $old) { throw "relay was not restarted" }
+          $t = Invoke-RestMethod -UseBasicParsing "http://127.0.0.1:8790/max/api/v3/ticker?market=btctwd"
+          if ([double]$t.last -le 0) { throw "no price" }
+          "MAX OK after restart $($t.last)"

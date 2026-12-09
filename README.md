@@ -11,7 +11,8 @@
 
 ## 用你的電腦當主機（目前的作法）
 
-MAX 只讓一般電腦、手機直接連，網頁跨網域和雲端中繼都會被擋，所以 App 由你的電腦提供，行情也由這台電腦抓：步驟見 [`relay/README.md`](relay/README.md)。
+MAX 只讓一般電腦、手機直接連，網頁跨網域和雲端中繼都會被擋，所以 App 由你的電腦提供，行情也由這台電腦抓。
+Windows：下載 [main.zip](https://github.com/gf183183-bot/max-trial/archive/refs/heads/main.zip) 解壓縮，雙擊 `relay\setup.bat`，照畫面回答，最後會給你 App 網址。詳見 [`relay/README.md`](relay/README.md)。
 
 ## 檔案
 
