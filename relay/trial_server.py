@@ -280,10 +280,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    try:
-        sys.stdout.reconfigure(errors="replace")
-    except Exception:
-        pass
+    for stream in (sys.stdout, sys.stderr):   # 輸出被導到檔案、又不是 UTF-8 時，中文不要讓程式當掉
+        try:
+            stream.reconfigure(errors="replace")
+        except Exception:
+            pass
     if not os.path.isfile(os.path.join(WEB, "index.html")):
         print(f"找不到 App 檔案：{WEB}\\index.html（這個程式要放在 max-trial 資料夾的 relay 裡執行）")
         sys.exit(1)
